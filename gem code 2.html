@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ConfManager</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; background: #f4f6f9; color: #333; }
+    header { background: #1e293b; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; }
+    .box { max-width: 750px; margin: 20px auto; background: #fff; padding: 20px; border-radius: 8px; }
+    .hide { display: none; }
+    input, select, button { padding: 7px 10px; margin: 4px 0; border-radius: 4px; border: 1px solid #ccc; }
+    button { background: #2563eb; color: #fff; border: none; cursor: pointer; }
+    .card { border: 1px solid #e2e8f0; padding: 10px; margin: 8px 0; border-radius: 5px; background: #f8fafc; }
+  </style>
+</head>
+<body>
+<header>
+  <strong>ConfManager</strong>
+  <div id="uBar" class="hide"><span id="uRole"></span> <button style="background:#dc2626" onclick="location.reload()">Logout</button></div>
+</header>
+<div class="box">
+  <div id="auth">
+    <h3>Login</h3>
+    <input id="uName" placeholder="Your Name">
+    <select id="rSel"><option value="attendee">Attendee</option><option value="speaker">Speaker</option><option value="admin">Admin</option></select>
+    <button onclick="login()">Enter</button>
+  </div>
+  <div id="app" class="hide">
+    <div>
+      <button onclick="tab('dash')">Dashboard</button>
+      <button onclick="tab('comm')">Community</button>
+      <button onclick="tab('noti')">Alerts (<span id="nCnt">0</span>)</button>
+    </div><hr>
+    <div id="dash">
+      <div id="admBox" class="hide">
+        <input id="sTitle" placeholder="Session Title"> <input id="sSpk" placeholder="Speaker">
+        <button onclick="addSess()">+ Session</button>
+      </div>
+      <div id="spkBox" class="hide">
+        <input id="pTitle" placeholder="Proposal Topic"> <button onclick="addProp()">Submit Proposal</button>
+      </div>
+      <h4>Sessions</h4><div id="sList"></div>
+    </div>
+    <div id="comm" class="hide">
+      <input id="cInp" placeholder="Write message..." style="width:70%"> <button onclick="addMsg()">Post</button>
+      <div id="cList"></div>
+    </div>
+    <div id="noti" class="hide"><div id="nList"></div></div>
+  </div>
+</div>
+<script>
+  let user = null, $ = id => document.getElementById(id);
+  let db = JSON.parse(localStorage.getItem('confDB')) || {
+    s: [{ id: 1, t: 'AI in 2026', sp: 'Dr. Sharma', att: [] }], m: ['Welcome!'], n: ['Registration open.']
+  };
+  const save = () => { localStorage.setItem('confDB', JSON.stringify(db)); render(); };
+  function login() {
+    if (!$('uName').value.trim()) return alert('Enter name');
+    user = { name: $('uName').value.trim(), role: $('rSel').value };
+    $('auth').classList.add('hide'); $('app').classList.remove('hide'); $('uBar').classList.remove('hide');
+    $('uRole').innerText = `${user.name} (${user.role.toUpperCase()})`;
+    $('admBox').classList.toggle('hide', user.role !== 'admin');
+    $('spkBox').classList.toggle('hide', user.role !== 'speaker');
+    render();
+  }
+  const tab = t => ['dash', 'comm', 'noti'].forEach(x => $(x).classList.toggle('hide', x !== t));
+  function addSess() {
+    if (!$('sTitle').value || !$('sSpk').value) return;
+    db.s.push({ id: Date.now(), t: $('sTitle').value, sp: $('sSpk').value, att: [] });
+    db.n.unshift(`New session: ${$('sTitle').value}`); $('sTitle').value = $('sSpk').value = ''; save();
+  }
+  function addProp() {
+    if (!$('pTitle').value) return;
+    db.n.unshift(`${user.name} proposed: ${$('pTitle').value}`); $('pTitle').value = ''; alert('Sent!'); save();
+  }
+  function join(id) {
+    let s = db.s.find(x => x.id === id);
+    if (s && !s.att.includes(user.name)) { s.att.push(user.name); db.n.unshift(`${user.name} joined ${s.t}`); save(); }
+  }
+  function addMsg() {
+    if (!$('cInp').value) return;
+    db.m.unshift(`<b>${user.name}:</b> ${$('cInp').value}`); $('cInp').value = ''; save();
+  }
+  function render() {
+    $('sList').innerHTML = db.s.map(x => `<div class="card"><b>${x.t}</b> (${x.sp}) | Joined: ${x.att.length} ${user.role === 'attendee' ? `<button onclick="join(${x.id})">Join</button>` : ''}</div>`).join('');
+    $('cList').innerHTML = db.m.map(x => `<div class="card">${x}</div>`).join('');
+    $('nList').innerHTML = db.n.map(x => `<div class="card">${x}</div>`).join('');
+    $('nCnt').innerText = db.n.length;
+  }
+</script>
+</body>
+</html>
